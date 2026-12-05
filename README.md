@@ -4,6 +4,29 @@
 An IoT-based project that monitors plant health by measuring soil moisture, temperature, and humidity using an ESP32 microcontroller.
 
 The collected sensor data is sent to the ThingSpeak cloud platform over Wi-Fi, where it can be monitored through graphs and visualizations.
+flowchart TD
+
+       ┌─────────┐
+       │  Start  │
+       └────┬────┘
+            ↓
+    ┌──────────────────┐
+    │ Read Sensor Data │
+    └────────┬─────────┘
+             ↓
+       ┌─────────┐
+       │  ESP32  │
+       └────┬────┘
+            ↓
+    ┌──────────────────┐
+    │ Send Data via    │
+    │ Wi-Fi            │
+    └────────┬─────────┘
+             ↓
+    ┌──────────────────┐
+    │ ThingSpeak       │
+    │ Dashboard        │
+    └──────────────────┘
 
 ## Components Used
 - ESP32 Development Board
