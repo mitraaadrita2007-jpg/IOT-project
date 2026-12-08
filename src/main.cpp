@@ -194,7 +194,33 @@ void loop() {
     ThingSpeak.setField(2, temperature);
     ThingSpeak.setField(3, humidity);
 
-    int response = ThingSpeak.writeFields(channelID, writeAPIKey);
+int response = ThingSpeak.writeFields(channelID, writeAPIKey);
+
+if (response == 200) {
+
+    Serial.println("Data sent to ThingSpeak successfully!");
+
+}
+else {
+
+    Serial.println("First upload failed. Retrying...");
+
+    delay(2000);
+
+    response = ThingSpeak.writeFields(channelID, writeAPIKey);
+
+    if (response == 200) {
+
+        Serial.println("Data uploaded successfully on retry!");
+
+    }
+    else {
+
+        Serial.print("Upload failed. Error code: ");
+        Serial.println(response);
+
+    }
+}
 
     if (response == 200) {
         Serial.println("Data sent to ThingSpeak successfully!");
