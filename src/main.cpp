@@ -22,55 +22,80 @@ const char* writeAPIKey = WRITE_API_KEY;
 #define DHT_TYPE DHT11
 
 DHT dht(DHT_PIN, DHT_TYPE);
+int calculateSoilMoisture(int soilValue) {
 
-void setup() {
-    Serial.begin(115200);
-    dht.begin();
+    const int DRY_VALUE = 4095;
+    const int WET_VALUE = 0;
 
-    Serial.println("Smart Plant Monitoring System Started!");
+    int soilMoisture = map(soilValue, DRY_VALUE, WET_VALUE, 0, 100);
 
-    WiFi.begin(ssid1, password1);
-    Serial.println("Connecting to Hostel WiFi...");
+    soilMoisture = constrain(soilMoisture, 0, 100);
 
-    int attempts = 0;
+    return soilMoisture;
+}
+bool connectToWiFi() {
 
-    while (WiFi.status() != WL_CONNECTED && attempts < 20) {
-        delay(500);
-        Serial.print(".");
-        attempts++;
-    }
+    const char* networks[] = {ssid1, ssid2, ssid3};
+    const char* passwords[] = {password1, password2, password3};
 
-    if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("\nTrying Mobile Hotspot...");
+    for (int i = 0; i < 3; i++) {
 
-        WiFi.begin(ssid2, password2);
-        attempts = 0;
+        Serial.print("Connecting to WiFi network ");
+        Serial.println(i + 1);
+
+        WiFi.disconnect();
+        WiFi.begin(networks[i], passwords[i]);
+
+        int attempts = 0;
 
         while (WiFi.status() != WL_CONNECTED && attempts < 20) {
             delay(500);
             Serial.print(".");
             attempts++;
         }
+
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.println("\nWiFi Connected!");
+            Serial.print("IP Address: ");
+            Serial.println(WiFi.localIP());
+
+            ThingSpeak.begin(client);
+            return true;
+        }
     }
 
-    if (WiFi.status() == WL_CONNECTED) {
-        Serial.println("\nWiFi Connected!");
-        Serial.println(WiFi.localIP());
-        ThingSpeak.begin(client);
-    } else {
-        Serial.println("\nWiFi Connection Failed!");
-    }
+    Serial.println("\nAll WiFi connections failed!");
+    return false;
 }
-
-void loop() {
-    int soilValue = analogRead(SOIL_PIN);
-
-    float temperature = dht.readTemperature();
-    float humidity = dht.readHumidity();
+void printSensorData(int soilValue, int soilMoisture,
+                     float temperature, float humidity) {
 
     Serial.println("-----------------------");
+
     Serial.print("Soil Moisture Raw Value: ");
     Serial.println(soilValue);
+
+    Serial.print("Soil Moisture: ");
+    Serial.print(soilMoisture);
+    Serial.println(" %");
+    if (soilMoisture < 30) {
+    Serial.println("Soil Status: DRY");
+}
+else if (soilMoisture < 70) {
+    Serial.println("Soil Status: MODERATE");
+}
+else {
+    Serial.println("Soil Status: WET");
+}
+if (soilMoisture < 30) {
+    Serial.println("Recommendation: Plant needs watering!");
+}
+else if (soilMoisture < 70) {
+    Serial.println("Recommendation: Soil moisture is sufficient.");
+}
+else {
+    Serial.println("Recommendation: Soil is sufficiently wet. Avoid watering.");
+}
 
     Serial.print("Temperature: ");
     Serial.print(temperature);
@@ -79,16 +104,59 @@ void loop() {
     Serial.print("Humidity: ");
     Serial.print(humidity);
     Serial.println(" %");
-    ThingSpeak.setField(1, soilValue);
-ThingSpeak.setField(2, temperature);
-ThingSpeak.setField(3, humidity);
+}
+
+void setup() {
+    Serial.begin(115200);
+    analogReadResolution(12);
+    dht.begin();
+
+    Serial.println("Smart Plant Monitoring System Started!");
+
+    connectToWiFi();
+}
+
+void loop() {
+        if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("WiFi disconnected! Trying to reconnect...");
+
+        if (!connectToWiFi()) {
+            Serial.println("Reconnection failed. Retrying later...");
+            delay(5000);
+            return;
+        }
+    }
+    int soilValue = analogRead(SOIL_PIN);
+   
+   int soilMoisture = calculateSoilMoisture(soilValue);
+ 
+   float temperature = dht.readTemperature();
+    float humidity = dht.readHumidity();
+    if (isnan(temperature) || isnan(humidity)) {
+    Serial.println("Failed to read from DHT11 sensor!");
+    delay(2000);
+    return;
+}
+printSensorData(soilValue, soilMoisture, temperature, humidity);
+
+    ThingSpeak.setField(1, soilMoisture);
+    ThingSpeak.setField(2, temperature);
+    ThingSpeak.setField(3, humidity);
 
 int response = ThingSpeak.writeFields(channelID, writeAPIKey);
 
 if (response == 200) {
     Serial.println("Data sent to ThingSpeak successfully!");
-} else {
-    Serial.println("ThingSpeak upload failed. Error: " + String(response));
 }
-    delay(2000);
+else if (response == -301) {
+    Serial.println("Connection to ThingSpeak failed!");
+}
+else if (response == 0) {
+    Serial.println("No response from ThingSpeak!");
+}
+else {
+    Serial.print("ThingSpeak upload failed. HTTP Error: ");
+    Serial.println(response);
+}
+    delay(20000);
 }
