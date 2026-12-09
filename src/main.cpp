@@ -158,10 +158,17 @@ void loop() {
         }
     }
 
-    // Read Soil Moisture
-    int soilValue = analogRead(SOIL_PIN);
+    // Read Soil Moisture (Average of 10 readings)
+int totalSoilValue = 0;
 
-    int soilMoisture = calculateSoilMoisture(soilValue);
+for (int i = 0; i < 10; i++) {
+    totalSoilValue += analogRead(SOIL_PIN);
+    delay(10);
+}
+
+int soilValue = totalSoilValue / 10;
+
+int soilMoisture = calculateSoilMoisture(soilValue);
 
     // Read DHT11 Sensor
     float temperature = dht.readTemperature();
@@ -189,52 +196,20 @@ void loop() {
     // Print Sensor Data
     printSensorData(soilValue, soilMoisture, temperature, humidity);
 
-    // Upload Data to ThingSpeak
-    ThingSpeak.setField(1, soilMoisture);
-    ThingSpeak.setField(2, temperature);
-    ThingSpeak.setField(3, humidity);
+   // Upload Data to ThingSpeak
+ThingSpeak.setField(1, soilMoisture);
+ThingSpeak.setField(2, temperature);
+ThingSpeak.setField(3, humidity);
 
 int response = ThingSpeak.writeFields(channelID, writeAPIKey);
 
 if (response == 200) {
-
     Serial.println("Data sent to ThingSpeak successfully!");
-
 }
 else {
-
-    Serial.println("First upload failed. Retrying...");
-
-    delay(2000);
-
-    response = ThingSpeak.writeFields(channelID, writeAPIKey);
-
-    if (response == 200) {
-
-        Serial.println("Data uploaded successfully on retry!");
-
-    }
-    else {
-
-        Serial.print("Upload failed. Error code: ");
-        Serial.println(response);
-
-    }
+    Serial.print("ThingSpeak upload failed. Error code: ");
+    Serial.println(response);
 }
-
-    if (response == 200) {
-        Serial.println("Data sent to ThingSpeak successfully!");
-    }
-    else if (response == -301) {
-        Serial.println("Connection to ThingSpeak failed!");
-    }
-    else if (response == 0) {
-        Serial.println("No response from ThingSpeak!");
-    }
-    else {
-        Serial.print("ThingSpeak upload failed. HTTP Error: ");
-        Serial.println(response);
-    }
 
     // Wait 20 Seconds
     Serial.println("Waiting 20 seconds for next update...");
