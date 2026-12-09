@@ -131,12 +131,14 @@ void setup() {
     Serial.begin(115200);
 
     analogReadResolution(12);
+    WiFi.setAutoReconnect(true);
 
     dht.begin();
 
     Serial.println("Smart Plant Monitoring System Started!");
 
     connectToWiFi();
+   
 }
 
 
@@ -192,6 +194,14 @@ int soilMoisture = calculateSoilMoisture(soilValue);
 
         return;
     }
+    if (temperature < -40 || temperature > 80 ||
+    humidity < 0 || humidity > 100) {
+
+    Serial.println("ERROR: Sensor readings are outside valid limits!");
+
+    delay(2000);
+    return;
+}
 
     // Print Sensor Data
     printSensorData(soilValue, soilMoisture, temperature, humidity);
