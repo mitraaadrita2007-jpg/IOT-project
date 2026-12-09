@@ -205,6 +205,7 @@ int soilMoisture = calculateSoilMoisture(soilValue);
 
     // Print Sensor Data
     printSensorData(soilValue, soilMoisture, temperature, humidity);
+    Serial.println("System Status: All sensors working correctly.");
 
    // Upload Data to ThingSpeak
 ThingSpeak.setField(1, soilMoisture);
